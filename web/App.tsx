@@ -37,10 +37,11 @@ const store = {
   },
 };
 
-/** `claude-haiku-4-5-20251001` -> `haiku 4.5`; DeepSeek ids get their catalogue name; the page's copy of the server's helper. */
+/** `claude-haiku-4-5-20251001` -> `haiku 4.5`; DeepSeek ids get their catalogue name, `gemini-4-neon` -> `Gemini 4 Neon`; the page's copy of the server's helper. */
 const shortModel = (model: string): string => {
   if (model === "deepseek-v4-pro") return "DeepSeek V4 Pro";
   if (model === "deepseek-flash" || model === "deepseek-v4-flash") return "DeepSeek Flash";
+  if (model.startsWith("gemini-")) return model.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   const m = model.match(/^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/);
   return m ? `${m[1]} ${m[2]}${m[3] ? `.${m[3]}` : ""}` : model;
 };

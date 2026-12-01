@@ -1,6 +1,6 @@
 # ai-usage
 
-**What Claude Code, Codex and DeepSeek Harness spent, on this machine and the others, from each tool's own session logs.**
+**What Claude Code, Codex, DeepSeek Harness and Antigravity (`agy`) spent, on this machine and the others, from each tool's own session logs.**
 
 Claude Code writes a JSONL transcript for every session under `~/.claude/projects`, whatever the plan: each model response carries its model and the four token counts (input, output, cache write, cache read). ai-usage reads those files, keeps the numbers in a small SQLite cache and shows them as a dashboard: tokens and cost estimates by day, by hour, by model, by project and branch, by session, by subagent type, and by machine.
 
@@ -56,7 +56,14 @@ DeepSeek models use DeepSeek's list prices at peak, per million tokens:
 | `deepseek-flash`, `deepseek-v4-flash` | $0.30 | $1.20 | $0.30 | $0.006 |
 | `deepseek-v4-pro` | $1.32 | $3.96 | $1.32 | $0.044 |
 
-A model is priced by the family name its id contains (Anthropic) or by its id (DeepSeek); anything else (local models, `<synthetic>`, unknown ids) shows as n/a, never as zero. On a Pro or Max plan the figure is what the same usage would cost on the API, not a bill. DeepSeek's off-peak discount is not modelled: the session log does not retain per-request billing windows, so the estimate stays at peak rates.
+Gemini models use the Gemini API's paid-tier Standard prices (read 2026-11-30), per million tokens; output includes thinking:
+
+| Model | Input | Output | Cache read |
+| --- | --- | --- | --- |
+| `gemini-4-neon` | $3.00 | $15.00 | $0.15 |
+| `gemini-4-hydrogen` | $1.50 | $7.50 | $0.075 |
+
+A model is priced by the family name its id contains (Anthropic) or by its id (DeepSeek, Gemini); anything else (local models, `<synthetic>`, unknown ids) shows as n/a, never as zero. On a Pro or Max plan the figure is what the same usage would cost on the API, not a bill. DeepSeek's off-peak discount is not modelled: the session log does not retain per-request billing windows, so the estimate stays at peak rates.
 
 ## Run
 
@@ -68,7 +75,7 @@ bun src/index.ts today           # today's usage by model, in the terminal
 bun src/index.ts stats 30d       # totals, models, machines and projects for a range
 ```
 
-Environment (`.env.example` lists everything): `PORT`, `DATABASE_URL` or `SPACE_APP_DATA_DIR` for the cache, `USAGE_SOURCES` for other transcript directories, `DSH_HOME` for the DeepSeek Harness directory (default `~/.dsh`), `USAGE_DEEPSEEK=none` to skip its logs, `USAGE_SCAN_INTERVAL`, `USAGE_SYNC_INTERVAL`, `USAGE_MACHINE` (else `SPACE_NAME`, else the hostname), `BLOB_URL` and `S3_*` for the shared store, `USAGE_PEERS`, `SPACE_API_URL` (set by ai-space).
+Environment (`.env.example` lists everything): `PORT`, `DATABASE_URL` or `SPACE_APP_DATA_DIR` for the cache, `USAGE_SOURCES` for other transcript directories, `DSH_HOME` for the DeepSeek Harness directory (default `~/.dsh`), `USAGE_DEEPSEEK=none` to skip its logs, `USAGE_ANTIGRAVITY=none` to skip Antigravity, `USAGE_SCAN_INTERVAL`, `USAGE_SYNC_INTERVAL`, `USAGE_MACHINE` (else `SPACE_NAME`, else the hostname), `BLOB_URL` and `S3_*` for the shared store, `USAGE_PEERS`, `SPACE_API_URL` (set by ai-space).
 
 ## Inside ai-space
 
@@ -101,7 +108,7 @@ Reads trust loopback; there is no token. Exposure is the space's job (a tunnel w
 
 ## Not captured
 
-Sessions that run server-side and write no local transcript (Claude's cloud sessions), calls made through the Anthropic API directly, and DeepSeek Harness title generation. Calls an app makes through ai-space's model service on this machine do write transcripts (they run the CLI) and are counted; the space's own model ledger stays the place to see them by app and purpose.
+Sessions that run server-side and write no local transcript (Claude's cloud sessions), calls made through the Anthropic API directly, DeepSeek Harness title generation, and Antigravity conversations in its older encrypted `.pb` format. Calls an app makes through ai-space's model service on this machine do write transcripts (they run the CLI) and are counted; the space's own model ledger stays the place to see them by app and purpose.
 
 ## License
 
@@ -134,6 +141,12 @@ The harness writes one log per conversation under `$DSH_HOME/sessions/<cwd encod
 Compressed logs are published in frames rather than appended as text, so a changed file is decompressed and parsed whole. Turns are upserted by message id, which makes the repeated work idempotent; unchanged files (same size and mtime) are skipped. A file caught mid-write can end in a partial zstd frame: that file is reported in `last.deepseek.error` and retried on the next scan. A session created by a delegated agent carries `delegationDepth > 0` and is marked as subagent work.
 
 `DSH_HOME` moves the harness directory (default `~/.dsh`); `USAGE_DEEPSEEK=none` turns the scan off. DeepSeek calls made by ai-space's own runtime are transcript-backed too, so the Space ledger import deliberately stays Codex-only and does not count them twice. The harness's title-generation request is not an `assistant/message` and carries no usage, so it is not counted.
+
+## Antigravity (agy) history
+
+The Antigravity app, its IDE and the `agy` CLI keep one SQLite database per conversation, `conversations/<id>.db`, under `~/.gemini/antigravity`, `~/.gemini/antigravity-ide` and `~/.gemini/antigravity-cli`. Their blobs are undocumented protobuf; `src/antigravity-scanner.ts` lists the fields it reads. Each model response records its uncached input, cached input and output (thinking included). `gen_metadata` names the model and the matching step has the time; a context compaction is recorded only as a step, so the two are merged by response id and each response counts once. Titles and subagent parents come from `conversation_summaries.db`.
+
+Model ids lose Antigravity's routing and effort suffixes (`gemini-4-hydrogen-tiered-high` becomes `gemini-4-hydrogen`), so a Claude model used through Antigravity is counted with the same model used in Claude Code. A changed conversation is read whole. New rows can sit in the WAL, so its size and time are part of the change check; a database with nothing in its WAL is opened as immutable, which creates no files beside it. Older `.pb` conversations are encrypted and are not counted. Antigravity's plan quota is not read. `USAGE_ANTIGRAVITY=none` turns the scan off.
 
 ## ai-space Codex tasks
 

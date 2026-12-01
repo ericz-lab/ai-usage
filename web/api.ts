@@ -34,6 +34,7 @@ export type Status = {
   pricingAsOf: string;
   sources: string[];
   deepseek: { dir: string; found: boolean } | null;
+  antigravity: { dirs: string[] } | null;
   files: number;
   sessions: number;
   turns: number;

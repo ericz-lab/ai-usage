@@ -4,9 +4,9 @@ Read this before touching code. Users read [README.md](README.md). This reposito
 
 ## Rules
 
-1. **Transcripts, session logs and the Space model ledger are the truth; usage.db is a cache.** Everything can be rebuilt by scanning those sources again. Never write to transcript directories, DeepSeek Harness session logs or the Space ledger.
+1. **Transcripts, session logs and the Space model ledger are the truth; usage.db is a cache.** Everything can be rebuilt by scanning those sources again. Never write to transcript directories, DeepSeek Harness session logs, Antigravity databases or the Space ledger.
 2. **Count once.** One API response is logged several times while it streams, all with the same `message.id`; the last record wins (`turns` is unique by message id and upserts). Rows pulled from peers keep their ids, so a row has one identity across machines.
-3. **Estimate, do not invent.** A model without a listed price shows n/a, never zero; a group with one unpriced member has a null cost. Anthropic and DeepSeek prices carry their date (`PRICING_AS_OF`); GPT rates and their date come only from ai-space (`/api/model/pricing`), cached in usage.db.
+3. **Estimate, do not invent.** A model without a listed price shows n/a, never zero; a group with one unpriced member has a null cost. Anthropic, DeepSeek and Gemini prices carry their date (`PRICING_AS_OF`); GPT rates and their date come only from ai-space (`/api/model/pricing`), cached in usage.db.
 4. **The viewer's day.** Days and hours are computed in the time zone the page sends (`tz`); "today" is the viewer's today. The math lives in `src/stats.ts` only.
 5. **Loopback only, no token.** The service binds `127.0.0.1:${PORT}`; exposure and login are the space's job. A peer's export is reached through the space's authenticated peer channel, never by exposing this port.
 6. **Configuration is environment.** `.env.example` lists every variable; real values live in `.env` (ignored) or in the `space.env` ai-space writes.
@@ -20,6 +20,7 @@ Read this before touching code. Users read [README.md](README.md). This reposito
 - Space ledger (`src/space-ledger.ts`): read the local `space.db` in readonly mode. Import only `origin=run` calls from runtime names whose configured kind is `codex-cli`; these completions use `--ephemeral`. The insert-id cursor and source anchor are checkpointed atomically with normalized rows. Late completions with older timestamps are still imported. Missing usage is skipped; failed calls with recorded usage count. IDs include the originating Space machine, call id and start time. Each call is a synthetic session under `ai-space/<app>`, with its tag/runtime/backend as topic. Shared-store exports treat these as local rows.
 - Codex history (`src/codex-scanner.ts`): native and archived session JSONL; normalize inclusive input into uncached/cache-read/cache-write categories, never add reasoning output twice. The parser state (model, session and cumulative baseline) is stored under `codex-file:<path>` atomically with the file cursor. Session/message IDs are namespaced and stable across archive moves and shared-store copies. Copied child history is excluded by explicit ordinals, otherwise by the fork timestamp. `turns.service_tier` is nullable for old rows and exports.
 - DeepSeek Harness history (`src/deepseek-scanner.ts`): `$DSH_HOME/sessions/**/session*.jsonl(.zstd)`, one log per conversation; `assistant/message` carries the model and the four token kinds, `session` the cwd and creation time, `session/title` the topic. A changed file is decompressed and parsed whole (zstd frames are not appendable text), which is idempotent because turns upsert by message id; unchanged size+mtime skips it. A partial zstd frame is reported and retried next scan. `delegationDepth > 0` marks subagent work. `USAGE_DEEPSEEK=none` skips the source; the Space ledger stays Codex-only so these calls are not counted twice.
+- Antigravity history (`src/antigravity-scanner.ts`): `~/.gemini/antigravity{,-cli,-ide}/conversations/*.db`, undocumented protobuf in SQLite (field numbers in the file header). Usage is merged from `gen_metadata` (model) and `steps` (time; compactions are only here) by response id, with message id `agy:<response id>`. Changes are detected by size and mtime of the file plus its WAL, and by the title and parent kept under `antigravity-file:<path>`. Open with `immutable=1` when the WAL is empty: a plain read-only open of a WAL database creates `-shm`/`-wal` beside it. A parse error is in `last.antigravity.error`, and the file is retried. `.pb` conversations are encrypted.
 - Codex plan limits (`src/codex-limits.ts`, scheduled by `Limits` with `provider: "codex"`): read `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`), call `https://chatgpt.com/backend-api/wham/usage` with the bearer token and account header, publish `<machine>/limits-codex.json`. Never refresh or rewrite credentials. Provider snapshots and status remain separate; older snapshots without a provider are Claude.
 - `USAGE_ROLE=collector` (`config.ts`): the shared store is publish-only and `server.ts` registers no page, summary or widget route (they answer 404 with a line). Status, refresh, export and healthz stay.
 - Without a shared store, peers are pulled after every scan (`src/peers.ts`): discovery through `SPACE_API_URL` (`GET /api/apps?all=1`, entries named `ai-usage` with a `peer`) plus `USAGE_PEERS`; each pull asks `/api/export?since=` from the newest row held for that machine minus two days; results are upserted and the outcome kept in `meta` (`peer:<name>`).
@@ -35,6 +36,7 @@ src/scanner.ts       * Claude parser and incremental scanSources for both CLIs
 src/space-ledger.ts    readonly import of ephemeral Codex calls from the Space ledger
 src/codex-scanner.ts   Codex session metadata, token_count deltas and saved parser state
 src/deepseek-scanner.ts DeepSeek Harness zstd/JSONL session logs -> turns and topics
+src/antigravity-scanner.ts Antigravity/agy conversation databases (protobuf in SQLite) -> turns and topics
 src/store.ts         * bun:sqlite schema, upserts, the queries stats needs, export/import for peers
 src/stats.ts         * summary(): one window, one model and machine filter, one time zone -> everything the page shows
 src/server.ts        * routes: /api/summary, /api/status, /api/refresh, /api/export, /api/limits, /api/widget, /healthz, /icon.png
@@ -43,7 +45,7 @@ src/shared.ts        * the shared store: object-store interface (S3 and in-memor
 src/limits.ts          plan usage limits: read the CLI's login, fetch /api/oauth/usage, publish and merge snapshots
 src/codex-limits.ts    native Codex login and subscription-window parsing
 src/peers.ts           peer discovery and pulls (the fallback without a shared store)
-src/pricing.ts         Claude and DeepSeek rates, catalogue-based GPT costOf, shortModel, modelRank
+src/pricing.ts         Claude, DeepSeek and Gemini rates, catalogue-based GPT costOf, shortModel, modelRank
 src/space-pricing.ts   versioned ai-space GPT pricing client, validation and persistent cache
 src/testing-pricing.ts synthetic GPT catalogue used only by tests
 src/config.ts          environment -> config (PORT, DATABASE_URL, USAGE_*, DSH_HOME)
@@ -98,7 +100,8 @@ space app deploy ai-usage --rev origin/main   # on a host whose checkout is a cl
 | `CODEX_HOME` | Codex CLI directory containing `auth.json`, `sessions` and `archived_sessions` | `~/.codex` |
 | `DSH_HOME` | DeepSeek Harness directory containing `sessions` | `~/.dsh` |
 | `USAGE_DEEPSEEK` | `none` skips the Harness session logs | scan `$DSH_HOME/sessions` |
-| `USAGE_SOURCES` | comma-separated Claude/Codex transcript directories (not DeepSeek) | Claude projects/Xcode plus Codex sessions/archived_sessions |
+| `USAGE_ANTIGRAVITY` | `none` skips the Antigravity conversations | scan `~/.gemini/antigravity{,-cli,-ide}` |
+| `USAGE_SOURCES` | comma-separated Claude/Codex transcript directories (not DeepSeek or Antigravity) | Claude projects/Xcode plus Codex sessions/archived_sessions |
 | `USAGE_SCAN_INTERVAL` | seconds between scans | 300 |
 | `USAGE_ROLE` | `dashboard` (everything) or `collector` (scan and publish only; no page, no pulls) | dashboard |
 | `USAGE_SYNC_INTERVAL` | seconds between shared-store syncs | 1800 |
@@ -126,6 +129,6 @@ App pages load `/_space/usage.js` at runtime through the Space router. It record
 
 The app ships through the ai-space app catalog as a signed package (ai-space docs/app-catalog.md). `space.release.yaml` is its spec-2 declaration: `space.yaml` stays spec 1 for the git deployment, and the components of the two must be the same (`src/release.test.ts`). Its `build:` section says how a checkout becomes the package: `bun install --frozen-lockfile`, then `bun run build` bundles `src/index.ts` and the page into `dist/` (`dist/index.js` is the launch entry; it chdirs to its own directory, serves its hashed favicon itself and applies `PACKAGE_DEFAULTS` from `src/config.ts`, the literal `service.env` of `space.yaml`, under the variables it is given), and the package carries `dist` and `icon.png`; the source package adds the source. It runs in `background` mode so scans and shared-store syncs keep their clock.
 
-As a package it still reads the Space user's own session logs (`~/.claude/projects`, `~/.codex`, `~/.dsh`; the Space passes no `HOME`, so the home comes from the account) and the workspace ledger it finds from `SPACE_APP_DATA_DIR`. Machine settings of a package install (`USAGE_SOURCES`, `USAGE_LIMITS`, `USAGE_MACHINE`, ...) go in `<workspace>/data/ai-usage/.env`.
+As a package it still reads the Space user's own session logs (`~/.claude/projects`, `~/.codex`, `~/.dsh`, `~/.gemini`; the Space passes no `HOME`, so the home comes from the account) and the workspace ledger it finds from `SPACE_APP_DATA_DIR`. Machine settings of a package install (`USAGE_SOURCES`, `USAGE_LIMITS`, `USAGE_MACHINE`, ...) go in `<workspace>/data/ai-usage/.env`.
 
 `bun run pack [-- --out DIR] [--sign-key FILE]` runs ai-space's `space app release` on this tree and writes `ai-usage-<version>.spaceapp` and `ai-usage-<version>-source.spaceapp`; the tree itself is never changed. To release: raise `version` in `space.release.yaml`, `package.json` and `VERSION` in `src/server.ts` together, commit, and push the tag `v<version>`: `.github/workflows/release.yml` builds, signs with the `SPACE_SIGN_KEY` secret, attaches both packages to the GitHub release and, with `CATALOG_TOKEN`, proposes the catalog entry. Install with `space app install ai-usage`, upgrade with `space app upgrade ai-usage`. A machine is served by the git deployment or by a package, never both.
