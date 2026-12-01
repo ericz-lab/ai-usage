@@ -31,3 +31,10 @@ test("DeepSeek list prices cover both routes and leave unknown ids unpriced", ()
   expect(shortModel("deepseek-v4-pro")).toBe("DeepSeek V4 Pro");
   expect(modelRank("deepseek-v4-pro")).toBeGreaterThan(modelRank("deepseek-flash"));
 });
+
+test("Gemini prices are by exact id; other Gemini models stay unpriced", () => {
+  expect(costOf("gemini-4-neon", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(18.15);
+  expect(costOf("gemini-4-hydrogen", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(9.075);
+  expect(priceFor("gemini-4-unlisted")).toBeNull();
+  expect(shortModel("gemini-4-neon")).toBe("Gemini 4 Neon");
+});

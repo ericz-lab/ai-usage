@@ -138,6 +138,11 @@ describe("loadConfig", () => {
     expect(loadConfig({ DSH_HOME: "~/dsh-home" }, "/home/x").deepseek).toEqual({ dir: "/home/x/dsh-home/sessions" });
     expect(loadConfig({ USAGE_DEEPSEEK: " None " }, "/home/x").deepseek).toBeUndefined();
   });
+
+  test("Antigravity is read from its three app directories; USAGE_ANTIGRAVITY=none turns it off", () => {
+    expect(loadConfig({}, "/home/x").antigravity).toEqual({ dirs: ["/home/x/.gemini/antigravity", "/home/x/.gemini/antigravity-cli", "/home/x/.gemini/antigravity-ide"] });
+    expect(loadConfig({ USAGE_ANTIGRAVITY: " None " }, "/home/x").antigravity).toBeUndefined();
+  });
 });
 
 describe("collector role", () => {
