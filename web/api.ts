@@ -10,6 +10,7 @@ export type Summary = {
   to: number;
   tz: string;
   models: { model: string; turns: number; priced: boolean }[];
+  seriesOrder?: string[];
   selected: string[];
   machines: { machine: string; turns: number; local: boolean }[];
   selectedMachines: string[];
