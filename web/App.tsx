@@ -523,9 +523,10 @@ export default function App() {
 
   // Colour slots follow the model's place in the all-time list, so a filter never repaints a survivor.
   const slotOf = useMemo(() => {
-    const order = new Map((summary?.models ?? []).map((m, i) => [m.model, i]));
+    // The window's busiest models get the colours (stats.ts seriesOrder); an older server sends only `models`.
+    const order = new Map((summary?.seriesOrder ?? summary?.models.map((m) => m.model) ?? []).map((m, i) => [m, i]));
     return (model: string) => order.get(model) ?? SLOTS;
-  }, [summary?.models]);
+  }, [summary?.seriesOrder, summary?.models]);
   const colorOf = (model: string) => seriesVar(slotOf(model));
   const modelLabel = (m: string) => shortModel(m);
 
