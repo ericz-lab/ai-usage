@@ -36,7 +36,7 @@ A machine that only feeds the others sets `USAGE_ROLE=collector`: it scans and p
 
 Sync runs every 30 minutes (`USAGE_SYNC_INTERVAL`) and on the Refresh button. Publishing rewrites only the files whose content changed (today's, and any day still receiving final tallies); pulling downloads only what changed. A machine that was off for a month catches up in one round.
 
-Without a bucket the older path still works: `USAGE_PEERS=box2=http://127.0.0.1:18880` names ai-usage instances reachable directly, or, inside a space that merges peers, the instance pulls each peer's ai-usage through the space's peer channel. Each instance's `GET /api/export` only ever hands out its own rows, so nothing is counted twice.
+Without a bucket the older path still works: `USAGE_PEERS=box2=http://127.0.0.1:18880` names ai-usage instances reachable directly, or, inside a space, the instance pulls the ai-usage of the machines its space is connected to. Where ai-usage is installed as a package, its copies find each other as counterparts and read each other's export with a short-lived service token; turn on same-app access once per connection, on each machine (`space connection same-app <connection id> on`). Where it is still a git deployment, the pull goes through the space's peer proxy as before. A machine reachable several ways is pulled once: `USAGE_PEERS` first, then the counterpart, then the proxy. Each instance's `GET /api/export` only ever hands out its own rows, so nothing is counted twice.
 
 ## Cost estimates
 
@@ -100,7 +100,7 @@ The package runs as a background child of the Space on the port it assigns and r
 | `GET /api/status` | machine, role, sources, counts, last scan, shared store, peers |
 | `POST /api/refresh` | scan now, sync the shared store (or pull the peers), re-read the plan limits |
 | `GET /api/limits` | plan usage limits: the newest reading per account |
-| `GET /api/export?since=<ms>` | this machine's own rows, for a peer pull |
+| `GET /api/export?since=<ms>` | this machine's own rows, for a peer pull (`&gzip=1`: gzipped, marked `x-ai-usage-gzip: 1`; the only path open to counterparts) |
 | `GET /api/widget` | the panel card |
 | `GET /healthz` | 200 |
 

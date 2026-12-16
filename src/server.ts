@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { SpacePricing } from "./space-pricing.ts";
 import type { Config } from "./config.ts";
 import type { Limits } from "./limits.ts";
-import type { Peers } from "./peers.ts";
+import { exportAnswer, type Peers } from "./peers.ts";
 import { PRICING_AS_OF } from "./pricing.ts";
 import type { ScanResult } from "./scanner.ts";
 import type { Shared } from "./shared.ts";
@@ -21,7 +21,8 @@ import { widgetPayload } from "./widget.ts";
  *   GET  /api/summary            ?range=7d&models=a,b&machines=x,y&tz=Asia/Tokyo -> stats.ts Summary
  *                                (scans first when the last scan is stale; `machines` uses the names the page shows)
  *   POST /api/refresh            scan now, sync the shared store (or pull every peer), re-read the plan limits; returns what changed
- *   GET  /api/export?since=<ms>  this machine's own rows from `since` on, for a hub that pulls them
+ *   GET  /api/export?since=<ms>  this machine's own rows from `since` on, for a hub that pulls them (`&gzip=1`: packed,
+ *                                marked `x-ai-usage-gzip: 1`); also reachable by this app's counterparts (space.release.yaml)
  *   GET  /api/limits             plan usage limits (session, weekly): the newest snapshot per account, this machine's and the shared store's
  *   GET  /api/widget             ai-space panel card (widget.ts): items (today, last 7 days, top model, plan limits),
  *                                state blocks, and views for today, 7 days and 30 days
@@ -35,7 +36,7 @@ import { widgetPayload } from "./widget.ts";
  */
 
 /** The release, equal to package.json and space.release.yaml (src/release.test.ts checks). */
-export const VERSION = "0.2.1";
+export const VERSION = "0.2.2";
 
 export type ServerOptions = {
   pricing?: SpacePricing;
@@ -160,10 +161,12 @@ export function createApp(opts: ServerOptions) {
     },
     "/api/export": {
       GET: async (req: Request) => {
-        const since = Number(new URL(req.url).searchParams.get("since") ?? 0);
+        const q = new URL(req.url).searchParams;
+        const since = Number(q.get("since") ?? 0);
         if (!Number.isFinite(since) || since < 0) return json({ ok: false, error: "since must be a millisecond timestamp" }, 400);
         await ensureFresh();
-        return json({ ok: true, machine, ...store.exportSince(since) });
+        // `gzip=1` (asked on the counterpart path only): the rows come gzipped, marked by `x-ai-usage-gzip: 1`.
+        return exportAnswer({ ok: true, machine, ...store.exportSince(since) }, q.get("gzip") === "1");
       },
     },
     "/api/limits": { GET: async () => json({ ok: true, snapshots: await snapshots(), local: opts.limits?.state() ?? null, codexLocal: opts.codexLimits?.state() ?? null }) },
