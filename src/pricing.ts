@@ -4,7 +4,7 @@ import type { GptCatalog } from "./space-pricing.ts";
  * Anthropic and DeepSeek prices too, per model id, when ai-space serves them (its price module);
  * otherwise, and for a model it does not list, the family name the id contains picks a price
  * below (claude.com/pricing#api, June 2026); DeepSeek's by id at peak. These tables are only the
- * fallback for an older Space. Anything else
+ * fallback for an older Space. Gemini models use the Gemini API Standard prices by id. Anything else
  * (local models, `<synthetic>`, unknown ids) has no price and shows as "n/a" rather than as zero.
  * Subscription plans are flat-rate, so for them the figure is what the same usage would have cost
  * on the API, not a bill.
@@ -36,13 +36,25 @@ export const DEEPSEEK_PRICES: Record<string, Price> = {
   "deepseek-v4-pro": { input: 1.32, output: 3.96, cacheWrite: 1.32, cacheRead: 0.044 },
 };
 
+/**
+ * Gemini API paid-tier Standard prices (aistudio.google.com/docs/pricing, read
+ * 2026-11-30), USD per million tokens; output includes thinking tokens. Caching
+ * has a read price and no write price of its own, so a cache write costs input.
+ * Only models with one price for every date and prompt length are listed: the
+ * table has no effective dates.
+ */
+export const GEMINI_PRICES: Record<string, Price> = {
+  "gemini-4-neon": { input: 3, output: 15, cacheWrite: 3, cacheRead: 0.15 },
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
+};
+
 /** GPT dates come from the cached ai-space catalogue. */
-export const PRICING_AS_OF = "Anthropic 2026-06 · DeepSeek peak list";
+export const PRICING_AS_OF = "Anthropic 2026-06 · DeepSeek peak list · Gemini 2026-11";
 /** What the status line says about the prices in use. */
 export function pricingAsOf(catalog?: GptCatalog): string {
   const claude = catalog?.anthropic ? `Anthropic from ai-space ${catalog.anthropic.fetchedAt.slice(0, 10)}, else 2026-06` : "Anthropic 2026-06";
   const deepseek = catalog?.deepseek ? `DeepSeek from ai-space ${catalog.deepseek.fetchedAt.slice(0, 10)}` : "DeepSeek peak list";
-  return `${claude} · ${deepseek} / OpenAI ${catalog?.asOf ?? "unavailable"}`;
+  return `${claude} · ${deepseek} · Gemini 2026-11 / OpenAI ${catalog?.asOf ?? "unavailable"}`;
 }
 const openaiModel = (model: string) => model.toLowerCase().replace(/-\d{4}-\d{2}-\d{2}$/, "");
 
@@ -58,6 +70,7 @@ export function priceFor(model: string, catalog?: GptCatalog): Price | null {
   if (m.startsWith("deepseek-")) return catalog?.deepseek?.models[m] ?? DEEPSEEK_PRICES[m] ?? null;
   const listed = m.startsWith("claude-") ? claudeListed(m, catalog) : undefined;
   if (listed) return listed;
+  if (m.startsWith("gemini-")) return GEMINI_PRICES[m] ?? null;
   for (const { family, price } of PRICES) if (m.includes(family)) return price;
   return null;
 }
@@ -83,14 +96,17 @@ export function costOf(model: string, u: TokenUsage, catalog?: GptCatalog): numb
     + u.output * p.output * (long?.outputMultiplier ?? 1)) / 1e6;
 }
 
-/** `claude-haiku-4-5-20251001` -> `haiku 4.5`, `claude-fable-5-1` -> `fable 5.1`; DeepSeek ids get their catalogue name; unknown shapes are returned as is. */
+/** `claude-haiku-4-5-20251001` -> `haiku 4.5`, `claude-fable-5-1` -> `fable 5.1`; DeepSeek ids get their catalogue name, `gemini-4-neon` -> `Gemini 4 Neon`; unknown shapes are returned as is. */
 export function shortModel(model: string): string {
   if (model === "deepseek-v4-pro") return "DeepSeek V4 Pro";
   if (model === "deepseek-flash" || model === "deepseek-v4-flash") return "DeepSeek Flash";
+  if (model.startsWith("gemini-")) return geminiName(model);
   const m = model.match(/^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/);
   if (!m) return model;
   return `${m[1]} ${m[2]}${m[3] ? `.${m[3]}` : ""}`;
 }
+
+const geminiName = (model: string) => model.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
 /** Higher = more capable; used to name a session's primary model. */
 export function modelRank(model: string): number {
@@ -103,6 +119,8 @@ export function modelRank(model: string): number {
   if (m.includes("opus")) return 3;
   if (m.includes("sonnet")) return 2;
   if (m.includes("haiku")) return 1;
+  if (m === "gemini-4-neon") return 3;
+  if (m === "gemini-4-hydrogen") return 2;
   if (m === "deepseek-v4-pro") return 3;
   if (m.startsWith("deepseek-")) return 1;
   return 0;

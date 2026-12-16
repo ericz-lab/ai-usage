@@ -16,6 +16,8 @@ export type Config = {
   ledger?: LedgerConfig;
   /** DeepSeek Harness session logs (`$DSH_HOME/sessions`); absent when `USAGE_DEEPSEEK=none`. */
   deepseek?: { dir: string };
+  /** Antigravity app directories (app, `agy` CLI, IDE), each with `conversations/*.db`; absent when `USAGE_ANTIGRAVITY=none`. */
+  antigravity?: { dirs: string[] };
   port: number;
   role: Role;
   /** SQLite file holding the scanned turns; a cache that can be deleted and rebuilt. */
@@ -88,6 +90,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const ledgerPath = env.USAGE_SPACE_DB?.trim() || env.SPACE_DB?.trim() || join(spaceHome, "data", "space.db");
   const deepseekOff = (env.USAGE_DEEPSEEK ?? "").trim().toLowerCase() === "none";
   const dshHome = resolve(expandHome(env.DSH_HOME?.trim() || join(home, ".dsh"), home));
+  const antigravityOff = (env.USAGE_ANTIGRAVITY ?? "").trim().toLowerCase() === "none";
   return {
     ledger: {
       dbPath: ledgerPath === "none" ? null : resolve(expandHome(ledgerPath, home)),
@@ -95,6 +98,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       ...(env.USAGE_CODEX_RUNTIMES !== undefined ? { runtimeNames: env.USAGE_CODEX_RUNTIMES.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
     },
     ...(deepseekOff ? {} : { deepseek: { dir: join(dshHome, "sessions") } }),
+    ...(antigravityOff ? {} : { antigravity: { dirs: ["antigravity", "antigravity-cli", "antigravity-ide"].map((d) => join(home, ".gemini", d)) } }),
     port,
     role,
     dbPath: dbPathFrom(env),

@@ -1,6 +1,7 @@
 import { SpacePricing } from "./space-pricing.ts";
 import { hostname } from "node:os";
 import index from "../web/index.html";
+import { scanAntigravity } from "./antigravity-scanner.ts";
 import { applyPackageDefaults, loadConfig } from "./config.ts";
 import { scanDeepseekSessions } from "./deepseek-scanner.ts";
 import { Limits } from "./limits.ts";
@@ -64,6 +65,17 @@ async function main(): Promise<void> {
       result.turns += deepseek.turns;
       result.sessions += deepseek.sessions;
       if (deepseek.newFiles || deepseek.updatedFiles) log(`DeepSeek Harness: ${deepseek.files} logs · ${deepseek.newFiles} new · ${deepseek.updatedFiles} updated · ${deepseek.turns} turns parsed`);
+    }
+    if (config.antigravity) {
+      const antigravity = await scanAntigravity(store, config.antigravity.dirs, { log });
+      result.antigravity = antigravity;
+      result.sources.push(...antigravity.dirs);
+      result.files += antigravity.files;
+      result.newFiles += antigravity.newFiles;
+      result.updatedFiles += antigravity.updatedFiles;
+      result.turns += antigravity.turns;
+      result.sessions += antigravity.sessions;
+      if (antigravity.newFiles || antigravity.updatedFiles) log(`Antigravity: ${antigravity.files} conversations · ${antigravity.newFiles} new · ${antigravity.updatedFiles} updated · ${antigravity.turns} turns parsed`);
     }
     if (config.ledger) {
       result.ledger = await scanSpaceLedger(store, config.ledger, machine);

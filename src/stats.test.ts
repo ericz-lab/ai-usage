@@ -96,6 +96,14 @@ describe("summary", () => {
     expect(s.sessions.find((x) => x.sessionId === "s2")).toMatchObject({ topic: "fix it", subagentTokens: 10 });
   });
 
+  test("series colours go to the window's busiest models first, whatever the filters", () => {
+    const order = ["claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5-20251001", "local-llm"];
+    expect(summary(seeded(), { range: "today", tz: "UTC", now: NOW }).seriesOrder).toEqual(order);
+    expect(summary(seeded(), { range: "today", tz: "UTC", now: NOW, models: ["claude-sonnet-5"] }).seriesOrder).toEqual(order);
+    // All time, haiku has the most turns but opus the most tokens.
+    expect(summary(seeded(), { range: "all", tz: "UTC", now: NOW }).seriesOrder[0]).toBe("claude-opus-5");
+  });
+
   test("model filter narrows everything; an unpriced model makes the cost n/a", () => {
     const s = summary(seeded(), { range: "7d", tz: "UTC", now: NOW, models: ["claude-sonnet-5", "nope"] });
     expect(s.selected).toEqual(["claude-sonnet-5"]);

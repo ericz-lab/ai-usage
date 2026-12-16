@@ -201,9 +201,13 @@ export type DeepseekScan = {
   error: string | null;
 };
 
+/** What one scan of the Antigravity conversation databases read (`antigravity-scanner.ts`). */
+export type AntigravityScan = Omit<DeepseekScan, "dir"> & { dirs: string[] };
+
 export type ScanResult = {
   ledger?: { imported: number; error: string | null };
   deepseek?: DeepseekScan;
+  antigravity?: AntigravityScan;
   sources: string[];
   files: number;
   newFiles: number;

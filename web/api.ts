@@ -10,6 +10,7 @@ export type Summary = {
   to: number;
   tz: string;
   models: { model: string; turns: number; priced: boolean }[];
+  seriesOrder?: string[];
   selected: string[];
   machines: { machine: string; turns: number; local: boolean }[];
   selectedMachines: string[];
@@ -34,12 +35,13 @@ export type Status = {
   pricingAsOf: string;
   sources: string[];
   deepseek: { dir: string; found: boolean } | null;
+  antigravity: { dirs: string[] } | null;
   files: number;
   sessions: number;
   turns: number;
   lastScan: number | null;
   scanning: boolean;
-  peers: { name: string; lastPullAt: number | null; ok: boolean; error: string | null; turns: number }[];
+  peers: { name: string; lastPullAt: number | null; ok: boolean; error: string | null; turns: number; via?: "direct" | "proxy" | "counterpart" }[];
   peersEnabled: boolean;
   limits: { ok: boolean; error: string | null; fetchedAt: number | null } | null;
   shared: { url: string; lastSyncAt: number | null; machines: { name: string; updatedAt: number | null; pulledAt: number | null; ok: boolean; error: string | null; rows: number }[] } | null;

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { PACKAGE_DEFAULTS } from "./config.ts";
+import { PROTOCOL } from "./peers.ts";
 import { VERSION } from "./server.ts";
 
 // The package's declaration (space.release.yaml, spec 2) and the git deployment's (space.yaml,
@@ -14,7 +15,7 @@ test("space.release.yaml carries space.yaml's components", async () => {
   const source = await read("space.yaml");
   const release = await read("space.release.yaml");
   const { spec: _s, service: _sv, url: _u, deploy: _d, ...components } = source;
-  const { spec, version, requires, offline, launch, build, ...releaseComponents } = release;
+  const { spec, version, requires, offline, launch, build, counterparts, ...releaseComponents } = release;
   expect(releaseComponents).toEqual(components);
   expect(spec).toBe(2);
   expect(version).toBe((await Bun.file(join(root, "package.json")).json()).version);
@@ -23,6 +24,9 @@ test("space.release.yaml carries space.yaml's components", async () => {
   expect(offline).toBeDefined();
   expect(launch).toMatchObject({ kind: "process", entry: "dist/index.js", health: (source.service as { health: string }).health });
   expect(build).toMatchObject({ run: "bun run build" });
+  // Spec 2 only: the copies on other machines reach the export, nothing else.
+  expect(source.counterparts).toBeUndefined();
+  expect(counterparts).toEqual({ protocol: PROTOCOL, paths: ["/api/export"] });
 });
 
 test("the bundle's defaults are the git deployment's service.env", async () => {

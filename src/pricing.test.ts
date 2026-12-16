@@ -61,3 +61,10 @@ test("DeepSeek models take ai-space's list price per id, the table only for an o
   expect(estimate("deepseek-v4-pro", { input: m, cacheRead: 0, cacheWrite: 0, output: 0 }, catalog)).toBeCloseTo(1.32); // not listed: the table
   expect(estimate("deepseek-flash", { input: m, cacheRead: 0, cacheWrite: 0, output: 0 })).toBeCloseTo(0.3); // an older Space
 });
+
+test("Gemini prices are by exact id; other Gemini models stay unpriced", () => {
+  expect(costOf("gemini-4-neon", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(18.15);
+  expect(costOf("gemini-4-hydrogen", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(9.075);
+  expect(priceFor("gemini-4-unlisted")).toBeNull();
+  expect(shortModel("gemini-4-neon")).toBe("Gemini 4 Neon");
+});

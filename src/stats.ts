@@ -22,6 +22,11 @@ export type Summary = {
   tz: string;
   /** Every model ever seen, busiest first, for the filter and stable colours; `priced` says a cost can be estimated. */
   models: { model: string; turns: number; priced: boolean }[];
+  /**
+   * The order series colours are handed out in: the models used in the window (every model and machine, so
+   * filtering never repaints), most tokens first, then the rest of `models`. Past eight slots a series is "other".
+   */
+  seriesOrder: string[];
   selected: string[];
   /** Every machine with rows; `local` is the one this service runs on and is named by the caller. */
   machines: { machine: string; turns: number; local: boolean }[];
@@ -177,7 +182,12 @@ export function summary(store: Store, opts: SummaryOptions): Summary {
   const selectedMachines = (opts.machines ?? []).filter((m) => allMachines.some((a) => a.machine === m));
   const pickMachine = selectedMachines.length ? new Set(selectedMachines) : null;
 
-  const rows = store.turnsBetween(from, to).filter((r) => (!pick || pick.has(r.model)) && (!pickMachine || pickMachine.has(r.machine)));
+  const windowRows = store.turnsBetween(from, to);
+  const windowTokens = new Map<string, number>();
+  for (const r of windowRows) windowTokens.set(r.model, (windowTokens.get(r.model) ?? 0) + r.input + r.output + r.cache_read + r.cache_write);
+  const used = [...windowTokens].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([m]) => m);
+  const seriesOrder = [...used, ...allModels.map((m) => m.model).filter((m) => !windowTokens.has(m))];
+  const rows = windowRows.filter((r) => (!pick || pick.has(r.model)) && (!pickMachine || pickMachine.has(r.machine)));
   const sessionMeta = new Map(store.sessionsSince(from).map((s) => [s.session_id, s]));
   const agentType = new Map(store.agents().map((a) => [a.agent_id, a]));
   const costs = rows.map((r) => costOf(r.model, { input: r.input, output: r.output, cacheRead: r.cache_read, cacheWrite: r.cache_write, serviceTier: r.service_tier }, opts.pricing));
@@ -328,6 +338,7 @@ export function summary(store: Store, opts: SummaryOptions): Summary {
     to,
     tz,
     models: allModels,
+    seriesOrder,
     selected,
     machines: allMachines,
     selectedMachines,
