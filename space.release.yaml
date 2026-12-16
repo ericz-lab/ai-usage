@@ -1,13 +1,13 @@
 # The installation package's declaration (ai-space docs/app-packages.md, docs/app-catalog.md).
 # space.yaml stays spec 1 for the git deployment; the components here (everything but spec,
-# version, requires, offline, launch and build) must equal its own: src/release.test.ts checks.
+# version, requires, offline, launch, build and counterparts) must equal its own: src/release.test.ts checks.
 # Release: raise `version` (and package.json's and src/server.ts's VERSION), then tag v<version>;
 # .github/workflows/release.yml builds, signs and publishes. `bun run pack` builds the same
 # packages locally.
 
 spec: 2
 name: ai-usage
-version: 0.2.1
+version: 0.2.2
 title: AI Usage
 description: What Claude Code, Codex, DeepSeek Harness and Antigravity spent on this machine and its peers, read from each tool's own session logs. Tokens, cost estimates, models, projects, sessions and subagents.
 icon: icon.png
@@ -64,3 +64,9 @@ widgets:
 storage:
   database: sqlite
   blobs: { backend: s3, fallback: file }
+
+# Its copies on the machines of this Space's connections (same publisher, same protocol, the
+# connection's same-app switch on) pull each other's rows with a service token: only the export.
+counterparts:
+  protocol: 1
+  paths: [/api/export]
