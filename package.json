@@ -1,6 +1,6 @@
 {
   "name": "ai-usage",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "AI usage dashboard for one machine: what Claude Code, Codex, DeepSeek Harness and Antigravity spent, read from their own session logs. An ai-space app.",
   "license": "MIT",
   "type": "module",

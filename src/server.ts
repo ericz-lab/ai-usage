@@ -36,7 +36,7 @@ import { widgetPayload } from "./widget.ts";
  */
 
 /** The release, equal to package.json and space.release.yaml (src/release.test.ts checks). */
-export const VERSION = "0.2.2";
+export const VERSION = "0.2.3";
 
 export type ServerOptions = {
   pricing?: SpacePricing;
