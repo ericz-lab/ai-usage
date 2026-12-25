@@ -296,4 +296,8 @@
   .hours-axis span:nth-child(3n+1):nth-child(even) { visibility:hidden }
   .sp-sk.plot { height:140px }
 }
+
+/* Under the system bar the brand and the heading are folded: no gap is left where they stood. */
+:root[data-bar="space"] .sp-brand { padding-block:0 }
+:root[data-bar="space"] .sp-center > :is(.sp-head, .sp-mbar) { position:absolute }
 }

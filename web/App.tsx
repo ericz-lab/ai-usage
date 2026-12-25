@@ -511,6 +511,17 @@ export default function App() {
     store.set(THEME_KEY, next === "system" ? null : next);
     setMode(next);
   };
+  // In the system bar the panel's language and theme hold, and change while the page is open; they are not saved.
+  useEffect(() => {
+    const follow = (e: Event) => {
+      const panel = (e as CustomEvent<{ lang: Lang; theme: "light" | "dark" }>).detail;
+      document.documentElement.dataset.mode = panel.theme;
+      setLangState(panel.lang);
+      setMode(panel.theme);
+    };
+    addEventListener("space-bar", follow);
+    return () => removeEventListener("space-bar", follow);
+  }, []);
   const themeLabel = t(mode === "light" ? "themeLight" : mode === "dark" ? "themeDark" : "themeSystem");
 
   const refresh = () => {
@@ -630,10 +641,10 @@ export default function App() {
       <div className="sp-app">
         <nav className="sp-tile sp-side" id="side" aria-label={t("navAria")}>
           <div className="sp-brand">
-            <span className="sp-logo sp-logo-img" aria-hidden="true">
+            <span className="sp-logo sp-logo-img" data-space-bar aria-hidden="true">
               <img src="/icon.png" alt="" width={32} height={32} />
             </span>
-            <span className="sp-brand-txt">
+            <span className="sp-brand-txt" data-space-bar>
               <strong>{t("title")}</strong>
               <span className="sp-brand-sub" lang={lang === "zh" ? "en" : "zh-CN"}>
                 {t("brandAlt")}
@@ -740,7 +751,7 @@ export default function App() {
               </NavGroup>
             )}
           </div>
-          <div className="sp-side-foot">
+          <div className="sp-side-foot" data-space-bar>
             <div className="sp-seg sm" role="group" aria-label={t("langAria")}>
               <button type="button" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>
                 中
@@ -757,25 +768,25 @@ export default function App() {
 
         <div className="sp-work">
           <main className="sp-center" aria-busy={!!summary && shown !== query}>
-            <div className="sp-mbar">
-              <button type="button" className="sp-icon-btn" onClick={() => setNavOpen(true)} aria-label={t("navOpen")} aria-controls="side" aria-expanded={navOpen}>
+            <div className="sp-mbar" data-space-bar>
+              <button type="button" className="sp-icon-btn" data-space-item onClick={() => setNavOpen(true)} aria-label={t("navOpen")} aria-controls="side" aria-expanded={navOpen}>
                 <Icon name="menu" />
               </button>
               <strong>{t("title")}</strong>
-              <button type="button" className={`sp-icon-btn${busy ? " spin" : ""}`} onClick={refresh} disabled={busy} aria-label={busy ? t("refreshing") : t("refresh")} title={busy ? t("refreshing") : t("refresh")}>
+              <button type="button" className={`sp-icon-btn${busy ? " spin" : ""}`} data-space-item onClick={refresh} disabled={busy} aria-label={busy ? t("refreshing") : t("refresh")} title={busy ? t("refreshing") : t("refresh")}>
                 <Icon name="refresh" />
               </button>
             </div>
 
-            <header className="sp-head">
+            <header className="sp-head" data-space-bar>
               <div className="head-title">
-                <h1>{t(`head.${range}` as Key)}</h1>
-                <div className="head-sub">
+                <h1 data-space-item>{t(`head.${range}` as Key)}</h1>
+                <div className="head-sub" data-space-item>
                   {span && <span>{span}</span>}
                   <span>{summary?.tz ?? tz}</span>
                 </div>
                 {downPeers.length > 0 && (
-                  <div className="head-status">
+                  <div className="head-status" data-space-item>
                     {downPeers.map((m) => (
                       <span key={m.name} className="peer" title={t("peerDown", { name: m.name, error: m.error ?? "" })}>
                         <i className="sp-dot bad" />
@@ -786,8 +797,8 @@ export default function App() {
                 )}
               </div>
               <div className="sp-head-actions">
-                {status && <span className="scanned">{status.lastScan ? t("lastScan", { ago: relTime(status.lastScan, lang) }) : t("never")}</span>}
-                <button type="button" className={`sp-btn outline head-refresh${busy ? " spin" : ""}`} onClick={refresh} disabled={busy}>
+                {status && <span className="scanned" data-space-item>{status.lastScan ? t("lastScan", { ago: relTime(status.lastScan, lang) }) : t("never")}</span>}
+                <button type="button" className={`sp-btn outline head-refresh${busy ? " spin" : ""}`} data-space-item onClick={refresh} disabled={busy}>
                   <Icon name="refresh" />
                   {busy ? t("refreshing") : t("refresh")}
                 </button>
