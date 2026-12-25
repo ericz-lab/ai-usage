@@ -103,7 +103,7 @@ The package runs as a background child of the Space on the port it assigns and r
 | `POST /api/refresh` | scan now, sync the shared store (or pull the peers), re-read the plan limits |
 | `GET /api/limits` | plan usage limits: the newest reading per account |
 | `GET /api/export?since=<ms>` | this machine's own rows, for a peer pull (`&gzip=1`: gzipped, marked `x-ai-usage-gzip: 1`; the only path open to counterparts) |
-| `GET /api/widget` | the panel card |
+| `GET /api/widget` | the panel card; its day is this machine's zone unless `tz` says otherwise |
 | `GET /healthz` | 200 |
 
 Reads trust loopback; there is no token. Exposure is the space's job (a tunnel with a login in front).

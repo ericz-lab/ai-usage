@@ -49,8 +49,9 @@ export type Summary = {
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
+/** The zone asked for; none asked (the Space reads the widget without one) is this machine's, so a card and the page agree on "today". */
 export function validTz(tz: string | undefined): string {
-  if (!tz) return "UTC";
+  if (!tz) return Intl.DateTimeFormat().resolvedOptions().timeZone;
   try {
     new Intl.DateTimeFormat("en", { timeZone: tz });
     return tz;
