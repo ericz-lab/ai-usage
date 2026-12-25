@@ -2,8 +2,9 @@ import type { GptCatalog } from "./space-pricing.ts";
 /**
  * API-equivalent cost estimates, in dollars per million tokens. GPT prices come from ai-space.
  * Anthropic and DeepSeek prices too, per model id, when ai-space serves them (its price module);
- * otherwise, and for a model it does not list, the family name the id contains picks a price
- * below (claude.com/pricing#api, June 2026); DeepSeek's by id at peak. These tables are only the
+ * a Claude model it does not list yet takes the price of the newest listed model of its family;
+ * without a listed family, the family name the id contains picks a price below
+ * (claude.com/pricing#api, June 2026); DeepSeek's by id at peak. These tables are only the
  * fallback for an older Space. Gemini models use the Gemini API Standard prices by id. Anything else
  * (local models, `<synthetic>`, unknown ids) has no price and shows as "n/a" rather than as zero.
  * Subscription plans are flat-rate, so for them the figure is what the same usage would have cost
@@ -38,23 +39,27 @@ export const DEEPSEEK_PRICES: Record<string, Price> = {
 
 /**
  * Gemini API paid-tier Standard prices (aistudio.google.com/docs/pricing, read
- * 2026-11-30), USD per million tokens; output includes thinking tokens. Caching
+ * 2026-12-25), USD per million tokens; output includes thinking tokens. Caching
  * has a read price and no write price of its own, so a cache write costs input.
  * Only models with one price for every date and prompt length are listed: the
  * table has no effective dates.
  */
 export const GEMINI_PRICES: Record<string, Price> = {
+  "gemini-4-carbon": { input: 4, output: 20, cacheWrite: 4, cacheRead: 0.2 },
   "gemini-4-neon": { input: 3, output: 15, cacheWrite: 3, cacheRead: 0.15 },
+  // Google lists Helium as `gemini-helium`; Antigravity's log calls it `gemini-4-helium`.
+  "gemini-4-helium": { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
+  "gemini-helium": { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
   "gemini-4-hydrogen": { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
 };
 
 /** GPT dates come from the cached ai-space catalogue. */
-export const PRICING_AS_OF = "Anthropic 2026-06 · DeepSeek peak list · Gemini 2026-11";
+export const PRICING_AS_OF = "Anthropic 2026-06 · DeepSeek peak list · Gemini 2026-12";
 /** What the status line says about the prices in use. */
 export function pricingAsOf(catalog?: GptCatalog): string {
   const claude = catalog?.anthropic ? `Anthropic from ai-space ${catalog.anthropic.fetchedAt.slice(0, 10)}, else 2026-06` : "Anthropic 2026-06";
   const deepseek = catalog?.deepseek ? `DeepSeek from ai-space ${catalog.deepseek.fetchedAt.slice(0, 10)}` : "DeepSeek peak list";
-  return `${claude} · ${deepseek} · Gemini 2026-11 / OpenAI ${catalog?.asOf ?? "unavailable"}`;
+  return `${claude} · ${deepseek} · Gemini 2026-12 / OpenAI ${catalog?.asOf ?? "unavailable"}`;
 }
 const openaiModel = (model: string) => model.toLowerCase().replace(/-\d{4}-\d{2}-\d{2}$/, "");
 
@@ -64,11 +69,27 @@ function claudeListed(m: string, catalog?: GptCatalog): Price | undefined {
   return listed ? listed[m] ?? listed[m.replace(/-\d{8}$/, "")] : undefined;
 }
 
+/**
+ * The newest listed model of the same family, for a Claude id the catalogue does not list yet: a
+ * release is in use days before its price is published, and the family table's is older than both.
+ */
+function newestOfFamily(m: string, catalog?: GptCatalog): Price | undefined {
+  const family = m.match(/^claude-([a-z]+)-\d/)?.[1];
+  let best: { version: number; price: Price } | undefined;
+  for (const [id, price] of Object.entries(catalog?.anthropic?.models ?? {})) {
+    const v = id.match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?$/);
+    if (!v || v[1] !== family) continue;
+    const version = Number(v[2]) * 100 + Number(v[3] ?? 0);
+    if (!best || version > best.version) best = { version, price };
+  }
+  return best?.price;
+}
+
 export function priceFor(model: string, catalog?: GptCatalog): Price | null {
   const m = model.toLowerCase();
   if (m.startsWith("gpt-")) return catalog?.models[openaiModel(m)] ?? null;
   if (m.startsWith("deepseek-")) return catalog?.deepseek?.models[m] ?? DEEPSEEK_PRICES[m] ?? null;
-  const listed = m.startsWith("claude-") ? claudeListed(m, catalog) : undefined;
+  const listed = m.startsWith("claude-") ? claudeListed(m, catalog) ?? newestOfFamily(m, catalog) : undefined;
   if (listed) return listed;
   if (m.startsWith("gemini-")) return GEMINI_PRICES[m] ?? null;
   for (const { family, price } of PRICES) if (m.includes(family)) return price;

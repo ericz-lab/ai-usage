@@ -85,7 +85,7 @@ describe("summary", () => {
     expect(s.daily.map((d) => d.day)).toEqual(["2026-09-13", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18", "2026-09-19"]);
     expect(s.totals).toMatchObject({ turns: 4, tokens: 6320, sessions: 2, days: 2, subagentTokens: 10, subagentTurns: 1 });
     expect(s.totals.perDay.tokens).toBe(Math.round(6320 / 7));
-    expect(s.subagents).toEqual([{ type: "Explore", dispatches: 1, turns: 1, input: 5, output: 5, cacheRead: 0, cacheWrite: 0, tokens: 10, cost: 5e-6 * 1 + 5e-6 * 5 }]);
+    expect(s.subagents).toEqual([{ type: "Explore", dispatches: 1, turns: 1, input: 5, output: 5, cacheRead: 0, cacheWrite: 0, tokens: 10, cost: 5e-6 * 1 + 5e-6 * 5, pricedCost: 5e-6 * 1 + 5e-6 * 5 }]);
     expect(s.dispatches[0]).toMatchObject({ agentId: "ag1", type: "Explore", project: "me/other", tokens: 10, durationMs: 3000, toolUses: 2 });
     expect(s.byProject.map((p) => [p.project, p.sessions])).toEqual([
       ["work/app", 1],
@@ -119,6 +119,9 @@ describe("summary", () => {
     expect(all.totals.unpricedModels).toEqual(["local-llm"]);
     expect(all.totals.unpricedTokens).toBe(all.byModel.find((m) => m.model === "local-llm")!.tokens);
     expect(all.daily[0]?.day).toBe("2026-08-10");
+    // The day of the unpriced model keeps its own floor: nothing priced that day.
+    expect(all.daily[0]).toMatchObject({ cost: null, pricedCost: 0 });
+    expect(all.daily.reduce((sum, d) => sum + d.pricedCost, 0)).toBeCloseTo(all.totals.pricedCost, 10);
     expect(all.daily).toHaveLength(41);
   });
 

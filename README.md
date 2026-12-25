@@ -56,14 +56,16 @@ DeepSeek models are priced per model id at the DeepSeek list prices ai-space ser
 | `deepseek-flash`, `deepseek-v4-flash` | $0.30 | $1.20 | $0.30 | $0.006 |
 | `deepseek-v4-pro` | $1.32 | $3.96 | $1.32 | $0.044 |
 
-Gemini models use the Gemini API's paid-tier Standard prices (read 2026-11-30), per million tokens; output includes thinking:
+Gemini models use the Gemini API's paid-tier Standard prices (read 2026-12-25), per million tokens; output includes thinking:
 
 | Model | Input | Output | Cache read |
 | --- | --- | --- | --- |
+| `gemini-4-carbon` | $4.00 | $20.00 | $0.20 |
 | `gemini-4-neon` | $3.00 | $15.00 | $0.15 |
+| `gemini-helium` (`gemini-4-helium` in Antigravity's log) | $1.50 | $7.50 | $0.075 |
 | `gemini-4-hydrogen` | $1.50 | $7.50 | $0.075 |
 
-Otherwise a model is priced by the family name its id contains (Anthropic) or by its id (DeepSeek, Gemini); anything else (local models, `<synthetic>`, unknown ids) shows as n/a, never as zero. On a Pro or Max plan the figure is what the same usage would cost on the API, not a bill. DeepSeek's off-peak discount is not modelled: the session log does not retain per-request billing windows, so the estimate stays at peak rates.
+A Claude model ai-space does not list yet takes the price of the newest listed model of its family. Otherwise a model is priced by the family name its id contains (Anthropic) or by its id (DeepSeek, Gemini); anything else (local models, `<synthetic>`, unknown ids) shows as n/a, never as zero. A day, project or session with such a model in it shows the priced part as a floor (`≥ $12.30`). On a Pro or Max plan the figure is what the same usage would cost on the API, not a bill. DeepSeek's off-peak discount is not modelled: the session log does not retain per-request billing windows, so the estimate stays at peak rates.
 
 ## Run
 
@@ -101,7 +103,7 @@ The package runs as a background child of the Space on the port it assigns and r
 | `POST /api/refresh` | scan now, sync the shared store (or pull the peers), re-read the plan limits |
 | `GET /api/limits` | plan usage limits: the newest reading per account |
 | `GET /api/export?since=<ms>` | this machine's own rows, for a peer pull (`&gzip=1`: gzipped, marked `x-ai-usage-gzip: 1`; the only path open to counterparts) |
-| `GET /api/widget` | the panel card |
+| `GET /api/widget` | the panel card; its day is this machine's zone unless `tz` says otherwise |
 | `GET /healthz` | 200 |
 
 Reads trust loopback; there is no token. Exposure is the space's job (a tunnel with a login in front).

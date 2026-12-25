@@ -47,6 +47,9 @@ test("Claude models take ai-space's list price per id, the family table only for
   expect(estimate("claude-haiku-5-5", { input: 100000, cacheRead: 0, cacheWrite: 0, output: m }, catalog)).toBeCloseTo(0.01 + 0.5);
   expect(estimate("claude-haiku-5-5", { input: 100001, cacheRead: 0, cacheWrite: 0, output: m }, catalog)).toBeCloseTo((100001 * 0.1 / m + 0.5) * 5);
   expect(estimate("claude-sonnet-9", { input: 1, cacheRead: 0, cacheWrite: 1, output: 0 }, catalog)).toBeNull();
+  // Not listed yet: the newest listed of its family, not the older family table; no family listed: the table.
+  expect(price("claude-opus-5-6", catalog)).toMatchObject({ input: 4, cacheRead: 0.2, output: 20 });
+  expect(price("claude-haiku-5-6", catalog)).toMatchObject({ input: 0.1, longContext: { threshold: 100000 } });
   expect(estimate("claude-fable-9", { input: m, cacheRead: 0, cacheWrite: 0, output: 0 }, catalog)).toBe(10); // not listed: family
 });
 
@@ -65,6 +68,8 @@ test("DeepSeek models take ai-space's list price per id, the table only for an o
 test("Gemini prices are by exact id; other Gemini models stay unpriced", () => {
   expect(costOf("gemini-4-neon", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(18.15);
   expect(costOf("gemini-4-hydrogen", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(9.075);
+  expect(costOf("gemini-4-carbon", { input: 1_000_000, cacheRead: 1_000_000, cacheWrite: 0, output: 1_000_000 })).toBeCloseTo(24.2);
+  expect(priceFor("gemini-4-helium")).toEqual(priceFor("gemini-helium"));
   expect(priceFor("gemini-4-unlisted")).toBeNull();
   expect(shortModel("gemini-4-neon")).toBe("Gemini 4 Neon");
 });

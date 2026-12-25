@@ -1,3 +1,4 @@
+import { validTz } from "./stats.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type Config, loadConfig } from "./config.ts";
 import { Peers, parsePeerList } from "./peers.ts";
@@ -348,6 +349,19 @@ describe("widget blocks", () => {
     expect(hero!.delta).toEqual({ value: 16.7, format: "percent", label: { en: "vs 7-day avg", zh: "较 7 日均值" } });
     expect(trend!.points.map((p: { v: number | null }) => p.v)).toEqual([3, 3, 3, null, 3, 3, 3]);
     expect(quota).toMatchObject({ value: 85, max: 100, format: "percent", tone: "warning", caption: { en: "85% used · 15% left · resets Tue 10:00", zh: "已用 85% · 剩余 15% · 周二 10:00 重置" } });
+  });
+
+  test("without a zone the widget's day is this machine's, not UTC", async () => {
+    const before = process.env.TZ;
+    try {
+      process.env.TZ = "Asia/Tokyo";
+      expect(validTz(undefined)).toBe("Asia/Tokyo");
+      expect(validTz("America/Los_Angeles")).toBe("America/Los_Angeles");
+      expect(validTz("nowhere")).toBe("UTC");
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
   });
 
   test("unpriced cost and unknown or reset Codex quota are null, not zero", async () => {
