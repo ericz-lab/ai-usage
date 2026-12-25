@@ -582,7 +582,7 @@ export default function App() {
         else other += v;
       }
       if (other) parts.push({ series: "__other", value: other });
-      return { key: d.day, label: shortDay(d.day, lang), total: d.tokens, parts };
+      return { key: d.day, label: shortDay(d.day, lang), total: d.tokens, parts, note: fmtCostFloor(d.cost, d.pricedCost, lang) };
     });
   }, [summary, slotOf, lang]);
   const stackSlot = (s: string) => (s === "__other" ? SLOTS : slotOf(s));

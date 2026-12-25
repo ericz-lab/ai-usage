@@ -55,7 +55,7 @@ export function Tooltip({ tip }: { tip: Tip }) {
 
 // ---------------------------------------------------------------- stacked daily bars
 
-export type StackDay = { key: string; label: string; total: number; parts: { series: string; value: number }[] };
+export type StackDay = { key: string; label: string; total: number; parts: { series: string; value: number }[]; /** A third line under the day: its cost. */ note?: string };
 
 export function StackedBars({
   days,
@@ -68,7 +68,7 @@ export function StackedBars({
   todayLabel,
   avg,
   avgLabel,
-  height = 220,
+  height = 236,
 }: {
   days: StackDay[];
   /** Series -> colour slot index (stable across filters). */
@@ -90,9 +90,9 @@ export function StackedBars({
   const pad = { l: 56, r: 8, t: 10 };
   const w = Math.max(0, width - pad.l - pad.r);
   const slot = w / n;
-  // Two-line labels (day, then its total) when a day has room for them.
-  const rich = slot >= 52;
-  const bottom = rich ? 40 : 22;
+  // Under each day its cost and its total, when a day has room for them.
+  const rich = slot >= 56;
+  const bottom = rich ? 56 : 22;
   const h = height - pad.t - bottom;
   const max = Math.max(1, ...days.map((d) => d.total), avg ?? 0);
   // Bars widen with their slot so a short range (7 days) is not a row of hairlines.
@@ -142,9 +142,14 @@ export function StackedBars({
                   </text>
                 )}
                 {rich && (
-                  <text x={cx} y={pad.t + h + 32} className="axis" textAnchor="middle">
-                    {d.total ? fmt(d.total) : ""}
-                  </text>
+                  <>
+                    <text x={cx} y={pad.t + h + 32} className="axis day-label now" textAnchor="middle">
+                      {d.total ? d.note : ""}
+                    </text>
+                    <text x={cx} y={pad.t + h + 48} className="axis" textAnchor="middle">
+                      {d.total ? fmt(d.total) : ""}
+                    </text>
+                  </>
                 )}
               </g>
             );
