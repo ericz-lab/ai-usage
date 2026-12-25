@@ -13,7 +13,8 @@ import type { Store, TurnRow } from "./store.ts";
 export const RANGES = ["5h", "today", "7d", "30d", "90d", "all"] as const;
 export type Range = (typeof RANGES)[number];
 
-export type Totals = { turns: number; input: number; output: number; cacheRead: number; cacheWrite: number; tokens: number; cost: number | null };
+/** `cost` is null once a row has no price; `pricedCost` then is what the priced rows cost: a floor. */
+export type Totals = { turns: number; input: number; output: number; cacheRead: number; cacheWrite: number; tokens: number; cost: number | null; pricedCost: number };
 
 export type Summary = {
   range: Range;
@@ -32,8 +33,8 @@ export type Summary = {
   machines: { machine: string; turns: number; local: boolean }[];
   selectedMachines: string[];
   /** `cost` is null once any row is unpriced; `pricedCost` is then the sum over the priced rows only (a floor), and `unpricedModels` names the rest. */
-  totals: Totals & { sessions: number; days: number; subagentTokens: number; subagentTurns: number; pricedCost: number; unpricedTokens: number; unpricedModels: string[]; perDay: { tokens: number; cost: number | null; pricedCost: number } };
-  daily: { day: string; tokens: number; cost: number | null; byModel: Record<string, number> }[];
+  totals: Totals & { sessions: number; days: number; subagentTokens: number; subagentTurns: number; unpricedTokens: number; unpricedModels: string[]; perDay: { tokens: number; cost: number | null; pricedCost: number } };
+  daily: { day: string; tokens: number; cost: number | null; pricedCost: number; byModel: Record<string, number> }[];
   hourly: { hour: number; tokens: number; cost: number | null; avgTokens: number }[];
   hourlyDays: number;
   byModel: (Totals & { model: string })[];
@@ -42,7 +43,7 @@ export type Summary = {
   byBranch: (Totals & { machine: string; project: string; branch: string; sessions: number })[];
   sessions: (Totals & { sessionId: string; machine: string; project: string; branch: string; topic: string | null; model: string; first: number; last: number; durationMin: number; subagentTokens: number })[];
   subagents: (Totals & { type: string; dispatches: number })[];
-  dispatches: { agentId: string; type: string; sessionId: string; machine: string; project: string; completedAt: number; status: string | null; tokens: number; cost: number | null; durationMs: number | null; toolUses: number | null }[];
+  dispatches: { agentId: string; type: string; sessionId: string; machine: string; project: string; completedAt: number; status: string | null; tokens: number; cost: number | null; pricedCost: number; durationMs: number | null; toolUses: number | null }[];
 };
 
 const DAY = 86_400_000;
@@ -131,7 +132,7 @@ export function windowFor(range: Range, now: number, tz: string): { from: number
   }
 }
 
-const zero = (): Totals => ({ turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0, cost: 0 });
+const zero = (): Totals => ({ turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0, cost: 0, pricedCost: 0 });
 
 function add(t: Totals, r: TurnRow, cost: number | null): void {
   t.turns++;
@@ -141,7 +142,10 @@ function add(t: Totals, r: TurnRow, cost: number | null): void {
   t.cacheWrite += r.cache_write;
   t.tokens += r.input + r.output + r.cache_read + r.cache_write;
   if (cost === null) t.cost = null;
-  else if (t.cost !== null) t.cost += cost;
+  else {
+    t.pricedCost += cost;
+    if (t.cost !== null) t.cost += cost;
+  }
 }
 
 /** Groups: null cost once any member is unpriced; nothing counted yet is 0. */
@@ -192,9 +196,9 @@ export function summary(store: Store, opts: SummaryOptions): Summary {
   const agentType = new Map(store.agents().map((a) => [a.agent_id, a]));
   const costs = rows.map((r) => costOf(r.model, { input: r.input, output: r.output, cacheRead: r.cache_read, cacheWrite: r.cache_write, serviceTier: r.service_tier }, opts.pricing));
 
-  const totals = { ...zero(), sessions: 0, days: 0, subagentTokens: 0, subagentTurns: 0, pricedCost: 0, unpricedTokens: 0, unpricedModels: [] as string[], perDay: { tokens: 0, cost: 0 as number | null, pricedCost: 0 } };
+  const totals = { ...zero(), sessions: 0, days: 0, subagentTokens: 0, subagentTurns: 0, unpricedTokens: 0, unpricedModels: [] as string[], perDay: { tokens: 0, cost: 0 as number | null, pricedCost: 0 } };
   const unpriced = new Map<string, number>();
-  const byDay = new Map<string, { tokens: number; cost: number | null; byModel: Record<string, number> }>();
+  const byDay = new Map<string, { tokens: number; cost: number | null; pricedCost: number; byModel: Record<string, number> }>();
   const byHour = Array.from({ length: 24 }, () => ({ tokens: 0, cost: 0 as number | null }));
   const daysSeen = new Set<string>();
   const byModel = group<string>();
@@ -220,16 +224,17 @@ export function summary(store: Store, opts: SummaryOptions): Summary {
     if (cost === null) {
       totals.unpricedTokens += tokens;
       unpriced.set(r.model, (unpriced.get(r.model) ?? 0) + tokens);
-    } else totals.pricedCost += cost;
+    }
     const day = dayKey(r.ts, tz);
     daysSeen.add(day);
     let d = byDay.get(day);
     if (!d) {
-      d = { tokens: 0, cost: 0, byModel: {} };
+      d = { tokens: 0, cost: 0, pricedCost: 0, byModel: {} };
       byDay.set(day, d);
     }
     d.tokens += tokens;
     d.cost = cost === null ? null : d.cost === null ? null : d.cost + cost;
+    d.pricedCost += cost ?? 0;
     d.byModel[r.model] = (d.byModel[r.model] ?? 0) + tokens;
     const h = byHour[hourOf(r.ts, tz)]!;
     h.tokens += tokens;
@@ -281,7 +286,7 @@ export function summary(store: Store, opts: SummaryOptions): Summary {
     for (let t = startOfDay(firstDay, tz); t <= now; t = startOfDay(t + DAY + HOUR, tz)) {
       const day = dayKey(t, tz);
       const d = byDay.get(day);
-      daily.push(d ? { day, ...d } : { day, tokens: 0, cost: 0, byModel: {} });
+      daily.push(d ? { day, ...d } : { day, tokens: 0, cost: 0, pricedCost: 0, byModel: {} });
     }
   }
 
@@ -325,6 +330,7 @@ export function summary(store: Store, opts: SummaryOptions): Summary {
         status: a?.status ?? null,
         tokens: t.tokens,
         cost: t.cost,
+        pricedCost: t.pricedCost,
         durationMs: a?.duration_ms ?? null,
         toolUses: a?.tool_uses ?? null,
       };

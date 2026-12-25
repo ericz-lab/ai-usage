@@ -236,8 +236,10 @@ function useSort<K extends string>(initial: K): [K, SortDir, (k: K) => void] {
 
 function sortRows<T>(rows: T[], key: keyof T, dir: SortDir): T[] {
   const s = [...rows].sort((a, b) => {
-    const x = a[key] as unknown;
-    const y = b[key] as unknown;
+    // By what is known: a row with an unpriced model sorts by the floor it shows.
+    const by = (key === "cost" ? "pricedCost" : key) as keyof T;
+    const x = a[by] as unknown;
+    const y = b[by] as unknown;
     if (x === null || x === undefined) return 1;
     if (y === null || y === undefined) return -1;
     if (typeof x === "number" && typeof y === "number") return x - y;
@@ -294,7 +296,7 @@ const TokenCells = ({ r, lang, t }: { r: Totals; lang: Lang; t: T }) => (
     <td data-label={t("col.cacheRead")}>{fmtTokens(r.cacheRead)}</td>
     <td data-label={t("col.cacheWrite")}>{fmtTokens(r.cacheWrite)}</td>
     <td data-label={t("col.tokens")}>{fmtTokens(r.tokens)}</td>
-    <td data-label={t("col.cost")}>{fmtCost(r.cost, lang)}</td>
+    <td data-label={t("col.cost")}>{fmtCostFloor(r.cost, r.pricedCost, lang)}</td>
   </>
 );
 
@@ -617,7 +619,7 @@ export default function App() {
   const branches = summary ? summary.byBranch.filter((b) => hit(b.project, b.branch, b.machine)) : [];
   const sessions = summary ? summary.sessions.filter((s) => hit(s.project, s.topic, s.branch, s.machine, s.model, shortModel(s.model))) : [];
   const dispatches = summary ? summary.dispatches.filter((d) => hit(d.project, d.type, d.machine, d.status)) : [];
-  const subagentRows = summary ? summary.subagents.map((s) => ({ key: s.type, label: s.type, value: s.tokens, title: `${s.dispatches} · ${fmtCost(s.cost, lang)}` })) : [];
+  const subagentRows = summary ? summary.subagents.map((s) => ({ key: s.type, label: s.type, value: s.tokens, title: `${s.dispatches} · ${fmtCostFloor(s.cost, s.pricedCost, lang)}` })) : [];
   const downPeers = status ? [...(status.shared?.machines ?? []), ...status.peers].filter((m) => !m.ok) : [];
   const machineChip = (m: string) => (multiMachine ? <span className="tag">{m}</span> : null);
   // A machine's dot: green when this one, or when its last publish or pull worked; red with the reason when it
@@ -899,7 +901,7 @@ export default function App() {
                             <>
                               <b>
                                 {d.key}
-                                {d.key === today ? ` · ${t("range.today")}` : ""} · {t("tokensOn", { tokens: fmtTokens(d.total), cost: fmtCost(day?.cost ?? null, lang) })}
+                                {d.key === today ? ` · ${t("range.today")}` : ""} · {t("tokensOn", { tokens: fmtTokens(d.total), cost: fmtCostFloor(day?.cost ?? null, day?.pricedCost ?? 0, lang) })}
                               </b>
                               {[...d.parts].reverse().map((p) => (
                                 <div key={p.series} className="row">
@@ -957,7 +959,7 @@ export default function App() {
                               </>
                             ),
                             value: p.tokens,
-                            title: `${fmtCost(p.cost, lang)} · ${p.sessions} ${t("sessions").toLowerCase()}`,
+                            title: `${fmtCostFloor(p.cost, p.pricedCost, lang)} · ${p.sessions} ${t("sessions").toLowerCase()}`,
                           }))}
                           fmt={fmtTokens}
                         />
@@ -973,7 +975,7 @@ export default function App() {
                                   key: "machines",
                                   label: t("byMachine"),
                                   body: (
-                        <HBars rows={summary.byMachine.map((m) => ({ key: m.machine, label: m.machine, value: m.tokens, title: `${fmtCost(m.cost, lang)} · ${m.sessions} ${t("sessions").toLowerCase()}` }))} fmt={fmtTokens} />
+                        <HBars rows={summary.byMachine.map((m) => ({ key: m.machine, label: m.machine, value: m.tokens, title: `${fmtCostFloor(m.cost, m.pricedCost, lang)} · ${m.sessions} ${t("sessions").toLowerCase()}` }))} fmt={fmtTokens} />
                                   ),
                                 },
                               ]
@@ -1036,7 +1038,7 @@ export default function App() {
                             {sortRows(summary.byModel, mSort, mDir).map((m) => {
                               const share = Math.round((m.tokens / Math.max(1, tot.tokens)) * 100);
                               return (
-                                <tr key={m.model} title={`${m.model} · ${fmtCost(m.cost, lang)}`}>
+                                <tr key={m.model} title={`${m.model} · ${fmtCostFloor(m.cost, m.pricedCost, lang)}`}>
                                   <td className="l name lead">
                                     <i className="sw" style={{ background: colorOf(m.model) }} />
                                     {m.model}
@@ -1114,7 +1116,7 @@ export default function App() {
                                 <td data-label={t("col.duration")}>{fmtMinutes(s.durationMin, lang)}</td>
                                 <td data-label={t("col.turns")}>{fmtInt(s.turns, lang)}</td>
                                 <td data-label={t("col.tokens")}>{fmtTokens(s.tokens)}</td>
-                                <td data-label={t("col.cost")}>{fmtCost(s.cost, lang)}</td>
+                                <td data-label={t("col.cost")}>{fmtCostFloor(s.cost, s.pricedCost, lang)}</td>
                               </tr>
                             )}
                           />
@@ -1172,7 +1174,7 @@ export default function App() {
                                   <td data-label={t("col.duration")}>{d.durationMs !== null ? fmtMinutes(Math.round(d.durationMs / 60_000), lang) : ""}</td>
                                   <td data-label={t("col.tools")}>{d.toolUses ?? ""}</td>
                                   <td data-label={t("col.tokens")}>{fmtTokens(d.tokens)}</td>
-                                  <td data-label={t("col.cost")}>{fmtCost(d.cost, lang)}</td>
+                                  <td data-label={t("col.cost")}>{fmtCostFloor(d.cost, d.pricedCost, lang)}</td>
                                 </tr>
                               )}
                             />
@@ -1218,7 +1220,7 @@ export default function App() {
                                 <td className="dim" data-label={t("col.share")}>
                                   {Math.round((p.tokens / Math.max(1, tot.tokens)) * 100)}%
                                 </td>
-                                <td data-label={t("col.cost")}>{fmtCost(p.cost, lang)}</td>
+                                <td data-label={t("col.cost")}>{fmtCostFloor(p.cost, p.pricedCost, lang)}</td>
                               </tr>
                             )}
                           />
@@ -1262,7 +1264,7 @@ export default function App() {
                                 <td data-label={t("col.sessions")}>{fmtInt(b.sessions, lang)}</td>
                                 <td data-label={t("col.turns")}>{fmtInt(b.turns, lang)}</td>
                                 <td data-label={t("col.tokens")}>{fmtTokens(b.tokens)}</td>
-                                <td data-label={t("col.cost")}>{fmtCost(b.cost, lang)}</td>
+                                <td data-label={t("col.cost")}>{fmtCostFloor(b.cost, b.pricedCost, lang)}</td>
                               </tr>
                             )}
                           />

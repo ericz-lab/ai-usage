@@ -77,9 +77,20 @@ function quotaBlock(plans: LimitsSnapshot[], codexPolled: boolean, now: number, 
   return null;
 }
 
-/** Daily cost bars; a day without turns or with an unpriced model is null. */
+/** What a window cost: the priced part when a model in it has no price, null when nothing is priced. */
+const known = (t: { cost: number | null; pricedCost: number }): number | null => t.cost ?? (t.pricedCost > 0 ? t.pricedCost : null);
+/** The figure in words, `≥` when a model in it has no price. */
+const costText = (t: { cost: number | null; pricedCost: number }) => (t.cost === null && t.pricedCost > 0 ? `≥ ${fmtCost(t.pricedCost)}` : fmtCost(t.cost));
+/** The caption says so when the figure is only a floor. */
+const costCaption = (t: { cost: number | null; pricedCost: number }, scope: { en: string; zh: string }): Text =>
+  t.cost !== null ? scope
+    : t.pricedCost > 0 ? { en: `${scope.en} · at least, a model has no price`, zh: `${scope.zh} · 至少，有模型无价格` }
+    : { en: `${scope.en} · a model has no price`, zh: `${scope.zh} · 有模型无价格` };
+const costOrNull = (c: number | null) => (c === null ? null : cents(c));
+
+/** Daily cost bars: a day with an unpriced model shows its priced part; a day without turns or prices is null. */
 function costTrend(s: Summary, label: Text, url: string): Block {
-  return { type: "trend", label, style: "bar", format: "currency", currency: "USD", points: s.daily.map((d) => ({ t: d.day, v: Object.keys(d.byModel).length === 0 || d.cost === null ? null : cents(d.cost) })), url };
+  return { type: "trend", label, style: "bar", format: "currency", currency: "USD", points: s.daily.map((d) => ({ t: d.day, v: Object.keys(d.byModel).length === 0 ? null : costOrNull(known(d)) })), url };
 }
 
 /** The busiest model of a window, when it has one. */
@@ -94,15 +105,15 @@ const present = (blocks: (Block | null)[]) => blocks.filter((b): b is Block => b
 export function widgetBlocks(input: { today: Summary; week: Summary; prior: Summary | null; plans: LimitsSnapshot[]; codexPolled: boolean; machines: number; now: number; tz: string }): Block[] {
   const { today, week, prior, plans, now, tz } = input;
   const cost = today.totals.cost;
-  const scope: Text = input.machines > 1 ? { en: `today · all ${input.machines} machines`, zh: `今日 · 全部 ${input.machines} 台机器` } : { en: "today", zh: "今日" };
+  const scope = input.machines > 1 ? { en: `today · all ${input.machines} machines`, zh: `今日 · 全部 ${input.machines} 台机器` } : { en: "today", zh: "今日" };
   const avg = prior?.totals.perDay.cost ?? null;
   const hero: Block = {
     type: "metric",
     label: { en: "Today", zh: "今日费用" },
-    value: cost === null ? null : cents(cost),
+    value: costOrNull(known(today.totals)),
     format: "currency",
     currency: "USD",
-    caption: cost === null ? { en: `${scope.en} · a model has no price`, zh: `${scope.zh} · 有模型无价格` } : scope,
+    caption: costCaption(today.totals, scope),
     url: "/?range=today",
   };
   if (cost !== null && avg !== null && avg > 0) hero.delta = { value: percentChange(cost, avg), format: "percent", label: { en: "vs 7-day avg", zh: "较 7 日均值" } };
@@ -125,14 +136,14 @@ export function rangeBlocks(input: { days: 7 | 30; range: Summary; prior: Summar
   const { days, range, prior } = input;
   const url = `/?range=${days}d`;
   const cost = range.totals.cost;
-  const scope: Text = input.machines > 1 ? { en: `${days} days · all ${input.machines} machines`, zh: `${days} 天 · 全部 ${input.machines} 台机器` } : { en: `last ${days} days`, zh: `近 ${days} 天` };
+  const scope = input.machines > 1 ? { en: `${days} days · all ${input.machines} machines`, zh: `${days} 天 · 全部 ${input.machines} 台机器` } : { en: `last ${days} days`, zh: `近 ${days} 天` };
   const hero: Block = {
     type: "metric",
     label: { en: `${days} days`, zh: `${days} 天费用` },
-    value: cost === null ? null : cents(cost),
+    value: costOrNull(known(range.totals)),
     format: "currency",
     currency: "USD",
-    caption: cost === null ? { en: `${scope.en} · a model has no price`, zh: `${scope.zh} · 有模型无价格` } : scope,
+    caption: costCaption(range.totals, scope),
     url,
   };
   const base = prior?.totals.cost ?? null;
@@ -181,8 +192,8 @@ export function widgetPayload(store: Store, input: { pricing?: GptCatalog; plans
     blocks,
     ...(views.length >= 2 ? { views } : {}),
     items: [
-      { text: `Today · ${fmtTokens(today.totals.tokens)} tokens · ${fmtCost(today.totals.cost)} · ${today.totals.sessions} sessions`, url: "/?range=today", time: at },
-      { text: `7 days · ${fmtTokens(week.totals.tokens)} tokens · ${week.totals.cost === null && week.totals.pricedCost > 0 ? `≥ ${fmtCost(week.totals.pricedCost)}` : fmtCost(week.totals.cost)} · ${week.totals.perDay.cost === null && week.totals.perDay.pricedCost > 0 ? `≥ ${fmtCost(week.totals.perDay.pricedCost)}` : fmtCost(week.totals.perDay.cost)} per day${machineCount}`, url: "/?range=7d", time: at },
+      { text: `Today · ${fmtTokens(today.totals.tokens)} tokens · ${costText(today.totals)} · ${today.totals.sessions} sessions`, url: "/?range=today", time: at },
+      { text: `7 days · ${fmtTokens(week.totals.tokens)} tokens · ${costText(week.totals)} · ${costText(week.totals.perDay)} per day${machineCount}`, url: "/?range=7d", time: at },
       ...(top ? [{ text: `Top model · ${top.model} · ${fmtTokens(top.tokens)} tokens in 7 days`, url: "/?range=7d" }] : []),
       ...plans.map((plan) => ({ text: `${plan.provider === "codex" ? "Codex" : "Claude"} · ${plan.limits.map((l) => `${limitName(l)} ${Math.round(l.resetsAt !== null && l.resetsAt <= now ? 0 : l.percent)}%`).join(" · ")}`, url: "/", time: new Date(plan.fetchedAt).toISOString() })),
     ],

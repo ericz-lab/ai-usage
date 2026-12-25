@@ -2,7 +2,7 @@ import { LOCALE, type Lang, translate } from "./i18n.ts";
 
 /** Types of the service's JSON as the page sees them, plus formatting helpers. */
 
-export type Totals = { turns: number; input: number; output: number; cacheRead: number; cacheWrite: number; tokens: number; cost: number | null };
+export type Totals = { turns: number; input: number; output: number; cacheRead: number; cacheWrite: number; tokens: number; cost: number | null; pricedCost: number };
 
 export type Summary = {
   range: string;
@@ -15,8 +15,8 @@ export type Summary = {
   machines: { machine: string; turns: number; local: boolean }[];
   selectedMachines: string[];
   /** `cost` is null once any row is unpriced; `pricedCost` then sums the priced rows only, a floor. */
-  totals: Totals & { sessions: number; days: number; subagentTokens: number; subagentTurns: number; pricedCost: number; unpricedTokens: number; unpricedModels: string[]; perDay: { tokens: number; cost: number | null; pricedCost: number } };
-  daily: { day: string; tokens: number; cost: number | null; byModel: Record<string, number> }[];
+  totals: Totals & { sessions: number; days: number; subagentTokens: number; subagentTurns: number; unpricedTokens: number; unpricedModels: string[]; perDay: { tokens: number; cost: number | null; pricedCost: number } };
+  daily: { day: string; tokens: number; cost: number | null; pricedCost: number; byModel: Record<string, number> }[];
   hourly: { hour: number; tokens: number; cost: number | null; avgTokens: number }[];
   hourlyDays: number;
   byModel: (Totals & { model: string })[];
@@ -25,7 +25,7 @@ export type Summary = {
   byBranch: (Totals & { machine: string; project: string; branch: string; sessions: number })[];
   sessions: (Totals & { sessionId: string; machine: string; project: string; branch: string; topic: string | null; model: string; first: number; last: number; durationMin: number; subagentTokens: number })[];
   subagents: (Totals & { type: string; dispatches: number })[];
-  dispatches: { agentId: string; type: string; sessionId: string; machine: string; project: string; completedAt: number; status: string | null; tokens: number; cost: number | null; durationMs: number | null; toolUses: number | null }[];
+  dispatches: { agentId: string; type: string; sessionId: string; machine: string; project: string; completedAt: number; status: string | null; tokens: number; cost: number | null; pricedCost: number; durationMs: number | null; toolUses: number | null }[];
 };
 
 export type Status = {

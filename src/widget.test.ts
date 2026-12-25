@@ -99,13 +99,16 @@ describe("widget views", () => {
     expect(w.views![1]!.blocks[0]!.value).toBe(6);
   });
 
-  test("an unpriced model makes a range cost null, not zero", () => {
+  test("a range with an unpriced model shows its priced part as a floor, a day of only unpriced turns is null", () => {
     const w = payload([turn("q", MIDNIGHT - 2 * DAY + H, "qwen-local"), turn("t", NOW - H)]);
     expectValidViews(w);
     const hero = w.views![2]!.blocks[0]!;
-    expect(hero.value).toBeNull();
+    expect(hero.value).toBe(3);
     expect(hero.delta).toBeUndefined();
-    expect((hero.caption as { en: string }).en).toContain("no price");
+    expect((hero.caption as { en: string }).en).toContain("at least, a model has no price");
+    const points = w.views![2]!.blocks.find((b) => b.type === "trend")!.points as { v: number | null }[];
+    expect(points.at(-1)!.v).toBe(3);
+    expect(points.at(-3)!.v).toBeNull();
   });
 
   test("an empty database still gives a valid card with every view", () => {
