@@ -47,6 +47,9 @@ test("Claude models take ai-space's list price per id, the family table only for
   expect(estimate("claude-haiku-5-5", { input: 100000, cacheRead: 0, cacheWrite: 0, output: m }, catalog)).toBeCloseTo(0.01 + 0.5);
   expect(estimate("claude-haiku-5-5", { input: 100001, cacheRead: 0, cacheWrite: 0, output: m }, catalog)).toBeCloseTo((100001 * 0.1 / m + 0.5) * 5);
   expect(estimate("claude-sonnet-9", { input: 1, cacheRead: 0, cacheWrite: 1, output: 0 }, catalog)).toBeNull();
+  // Not listed yet: the newest listed of its family, not the older family table; no family listed: the table.
+  expect(price("claude-opus-5-6", catalog)).toMatchObject({ input: 4, cacheRead: 0.2, output: 20 });
+  expect(price("claude-haiku-5-6", catalog)).toMatchObject({ input: 0.1, longContext: { threshold: 100000 } });
   expect(estimate("claude-fable-9", { input: m, cacheRead: 0, cacheWrite: 0, output: 0 }, catalog)).toBe(10); // not listed: family
 });
 

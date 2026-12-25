@@ -65,7 +65,7 @@ Gemini models use the Gemini API's paid-tier Standard prices (read 2026-12-25), 
 | `gemini-helium` (`gemini-4-helium` in Antigravity's log) | $1.50 | $7.50 | $0.075 |
 | `gemini-4-hydrogen` | $1.50 | $7.50 | $0.075 |
 
-Otherwise a model is priced by the family name its id contains (Anthropic) or by its id (DeepSeek, Gemini); anything else (local models, `<synthetic>`, unknown ids) shows as n/a, never as zero. On a Pro or Max plan the figure is what the same usage would cost on the API, not a bill. DeepSeek's off-peak discount is not modelled: the session log does not retain per-request billing windows, so the estimate stays at peak rates.
+A Claude model ai-space does not list yet takes the price of the newest listed model of its family. Otherwise a model is priced by the family name its id contains (Anthropic) or by its id (DeepSeek, Gemini); anything else (local models, `<synthetic>`, unknown ids) shows as n/a, never as zero. On a Pro or Max plan the figure is what the same usage would cost on the API, not a bill. DeepSeek's off-peak discount is not modelled: the session log does not retain per-request billing windows, so the estimate stays at peak rates.
 
 ## Run
 
